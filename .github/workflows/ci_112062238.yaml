@@ -1,0 +1,52 @@
+name: ci_112062238
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prettier check
+        if: ${{ !cancelled() }}
+        run: npm run format:check
+
+      - name: TypeScript typecheck
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+
+      - name: Run tests (JUnit output)
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p reports
+          npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/vitest-junit.xml
+
+      - name: Publish test results
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v2
+        with:
+          name: Vitest results
+          path: reports/vitest-junit.xml
+          reporter: jest-junit
+          fail-on-error: 'false'
